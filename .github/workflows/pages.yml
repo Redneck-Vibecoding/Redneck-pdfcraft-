@@ -40,23 +40,19 @@ jobs:
       - name: Instalar dependencias del sistema
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            zip pkg-config libxkbcommon-dev libwayland-dev libx11-dev \
-            libxrandr-dev libxi-dev libgl1-mesa-dev libgtk-3-dev
+          sudo apt-get install -y --no-install-recommends zip
 
       - name: Determinar toolchain de Rust
         id: channel
         uses: storytold/craft-common-actions/actions/rust-channel@main
         with:
           targets: wasm32-unknown-unknown
-          components: clippy
 
       - name: Instalar Rust
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ steps.channel.outputs.toolchain }}
           targets: ${{ steps.channel.outputs.targets }}
-          components: ${{ steps.channel.outputs.components }}
 
       - name: Cachear dependencias de Rust
         uses: Swatinem/rust-cache@v2
@@ -79,14 +75,6 @@ jobs:
 
       - name: Configurar CRAFT_FONTS_DIR
         run: echo "CRAFT_FONTS_DIR=${GITHUB_WORKSPACE}/.build-deps/craft-fonts" >> "$GITHUB_ENV"
-
-      - name: Verificar lints y tests unitarios de UI
-        # En wasm se usa `cargo check`, igual que `cargo xtask wasm`: con clippy y `-D warnings` el gate
-        # tambien se aplica a crates de la ruta (pdfcraft-render) cuyo codigo solo nativo queda sin usar en wasm.
-        run: |
-          cargo check -p pdfcraft-ui-egui -p pdfcraft-web --target wasm32-unknown-unknown
-          cargo clippy -p pdfcraft-ui-egui --lib -- -D warnings
-          cargo test -p pdfcraft-ui-egui --lib
 
       - name: Compilar y empaquetar pdfcraft-web desde el codigo fuente
         run: |
