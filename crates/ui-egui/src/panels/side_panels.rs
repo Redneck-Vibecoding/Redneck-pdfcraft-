@@ -239,7 +239,7 @@ fn fit_responsive_panels(app: &mut PdfCraftApp, viewport: egui::Vec2) {
             }
         } else if !compact && app.responsive.tools_auto_collapsed {
             app.responsive.tools_auto_collapsed = false;
-            drop(set_shown(Arc::make_mut(&mut app.dock), PanelId::Tools, true));
+            let _ = set_shown(Arc::make_mut(&mut app.dock), PanelId::Tools, true);
         }
     }
     let phone_tb = app.responsive.phone_toolbar(width);
@@ -251,7 +251,7 @@ fn fit_responsive_panels(app: &mut PdfCraftApp, viewport: egui::Vec2) {
             }
         } else if !phone_tb && app.responsive.toolbar_auto_hidden {
             app.responsive.toolbar_auto_hidden = false;
-            drop(set_shown(Arc::make_mut(&mut app.dock), PanelId::Toolbar, true));
+            let _ = set_shown(Arc::make_mut(&mut app.dock), PanelId::Toolbar, true);
         }
     }
     clamp_floating_toolbar(app, viewport);
@@ -716,7 +716,7 @@ pub fn dock(app: &mut PdfCraftApp, ui: &mut Ui) {
         app.right_panel_chosen(before, after);
         if after.is_some() && app.responsive.single_side_panel(viewport.x) && app.dock.layout().contains(&PanelId::Tools) {
             app.responsive.tools_auto_collapsed = false;
-            drop(set_shown(Arc::make_mut(&mut app.dock), PanelId::Tools, false));
+            let _ = set_shown(Arc::make_mut(&mut app.dock), PanelId::Tools, false);
         }
     }
     if let Some(panel) = open_side(&app.dock).and_then(PanelId::side) {
@@ -748,11 +748,11 @@ fn show_panel(app: &mut PdfCraftApp, panel: PanelId, visible: bool) -> Result<()
         if panel == PanelId::Tools {
             app.responsive.tools_auto_collapsed = false;
             if let Some(side) = open_side(&app.dock) {
-                drop(set_shown(Arc::make_mut(&mut app.dock), side, false));
+                let _ = set_shown(Arc::make_mut(&mut app.dock), side, false);
             }
         } else if panel.side().is_some() && app.dock.layout().contains(&PanelId::Tools) {
             app.responsive.tools_auto_collapsed = false;
-            drop(set_shown(Arc::make_mut(&mut app.dock), PanelId::Tools, false));
+            let _ = set_shown(Arc::make_mut(&mut app.dock), PanelId::Tools, false);
         }
     }
     set_shown(Arc::make_mut(&mut app.dock), panel, visible).map_err(|_| refused())

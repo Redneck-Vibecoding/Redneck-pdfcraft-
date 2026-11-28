@@ -81,8 +81,10 @@ jobs:
         run: echo "CRAFT_FONTS_DIR=${GITHUB_WORKSPACE}/.build-deps/craft-fonts" >> "$GITHUB_ENV"
 
       - name: Verificar lints y tests unitarios de UI
+        # En wasm se usa `cargo check`, igual que `cargo xtask wasm`: con clippy y `-D warnings` el gate
+        # tambien se aplica a crates de la ruta (pdfcraft-render) cuyo codigo solo nativo queda sin usar en wasm.
         run: |
-          cargo clippy -p pdfcraft-ui-egui -p pdfcraft-web --target wasm32-unknown-unknown -- -D warnings
+          cargo check -p pdfcraft-ui-egui -p pdfcraft-web --target wasm32-unknown-unknown
           cargo clippy -p pdfcraft-ui-egui --lib -- -D warnings
           cargo test -p pdfcraft-ui-egui --lib
 

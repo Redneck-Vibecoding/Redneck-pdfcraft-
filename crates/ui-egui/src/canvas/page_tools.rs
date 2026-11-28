@@ -313,12 +313,25 @@ pub(crate) fn page_tool<'a>(
     let content_delete = tool == QuickTool::Select && session.content.selected.is_some() && session.content.draft.is_none();
     let touch_select = cx.touch_input && tool == QuickTool::Select && !cx.preparing && !placing(session);
     let touch_hand = cx.touch_input && matches!(tool, QuickTool::Hand) && !cx.presenting;
+    // Set inside the arms that use it: their other borrows are disjoint session fields, while some other arms borrow
+    // the whole session.
+    let mut touch: Option<TouchGesture<'a>> = None;
     let arm = match tool {
         // Prepare a form under the Select tool: the selection rectangle and the moves of fields are Prepare's.
         QuickTool::Select if cx.preparing => {
             Arm::Area(Box::new(PrepareTool::new(None, cx.can_modify, cx.form, &mut session.prepare, &session.placed, cx.info, xforms)))
         }
         QuickTool::Select | QuickTool::ColumnSelect | QuickTool::Comment(_) | QuickTool::Redact => {
+            if touch_select {
+                session.hand.options = cx.navigation;
+                touch = Some(TouchGesture {
+                    hand: Some(&mut session.hand),
+                    press: &mut session.touch_pan_press,
+                    panning: &mut session.touch_panning,
+                    double_dragged: &mut session.touch_double_dragged,
+                    double_tap: None,
+                });
+            }
             let texts: &'a DocTexts<'a> = texts_slot.insert(DocTexts::new(&session.texts, &session.text_failed, cx.rotation, cx.sizes));
             let picks = PickSlots::new(&mut session.pending_pick, &mut session.picked_image, &mut session.actions_dismissed);
             let select = select_tool(&cx, &mut session.text, texts, picks, xforms, &mut session.select_dragged).cap_clicks(tool != QuickTool::Select);
@@ -372,7 +385,18 @@ pub(crate) fn page_tool<'a>(
                 }
             }
         }
-        QuickTool::Hand => Arm::Hand(hand(session, cx.navigation)),
+        QuickTool::Hand => {
+            if touch_hand {
+                touch = Some(TouchGesture {
+                    hand: None,
+                    press: &mut session.touch_pan_press,
+                    panning: &mut session.touch_panning,
+                    double_dragged: &mut session.touch_double_dragged,
+                    double_tap: None,
+                });
+            }
+            Arm::Hand(hand(&mut session.hand, cx.navigation))
+        }
         QuickTool::MarqueeZoom => {
             let mut options = cx.navigation;
             options.scrubby_zoom = false;
@@ -429,31 +453,11 @@ pub(crate) fn page_tool<'a>(
                 &mut session.stamp_press,
             )),
             // The library no longer holds the stamp: no click places one, and a drag pans as the Hand tool's.
-            None => Arm::Hand(hand(session, cx.navigation)),
+            None => Arm::Hand(hand(&mut session.hand, cx.navigation)),
         },
         QuickTool::Link => Arm::Area(Box::new(LinkTool::new(session, cx.pages, cx.info, *press))),
         QuickTool::SignArea { certify } => Arm::SignArea(SignAreaTool::new(certify, &mut session.box_drag, cx.pages, cx.rotation, cx.info)),
         QuickTool::Snapshot => Arm::Snapshot(SnapshotTool::new(&mut session.box_drag, cx.pages, cx.rotation, size)),
-    };
-    let touch = if touch_select {
-        session.hand.options = cx.navigation;
-        Some(TouchGesture {
-            hand: Some(&mut session.hand),
-            press: &mut session.touch_pan_press,
-            panning: &mut session.touch_panning,
-            double_dragged: &mut session.touch_double_dragged,
-            double_tap: None,
-        })
-    } else if touch_hand {
-        Some(TouchGesture {
-            hand: None,
-            press: &mut session.touch_pan_press,
-            panning: &mut session.touch_panning,
-            double_dragged: &mut session.touch_double_dragged,
-            double_tap: None,
-        })
-    } else {
-        None
     };
     PageTool {
         arm,
@@ -470,9 +474,9 @@ pub(crate) fn page_tool<'a>(
 }
 
 /// The session's Hand tool under the user's navigation choices of this pass.
-fn hand(session: &mut PageSession, navigation: NavigationOptions) -> &mut HandTool {
-    session.hand.options = navigation;
-    &mut session.hand
+fn hand(hand: &mut HandTool, navigation: NavigationOptions) -> &mut HandTool {
+    hand.options = navigation;
+    hand
 }
 
 impl<'a> PageTool<'a> {
@@ -697,7 +701,6 @@ impl CanvasTool for PageTool<'_> {
                         hand.press(&start, cx);
                         hand.drag(pointer, cx);
                     }
-                    drop(start);
                     return;
                 }
                 *touch.double_dragged = true;

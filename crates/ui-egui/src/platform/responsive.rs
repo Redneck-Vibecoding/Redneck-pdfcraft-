@@ -1,7 +1,7 @@
 //! Viewport breakpoints, touch-device detection, dynamic theme token overrides and stationary
 //! long-press wake scheduling for mobile and tablet layouts.
 
-use std::collections::HashSet;
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -19,11 +19,11 @@ const TOUCH_SINGLE_PANEL_WIDTH: f32 = 960.0;
 /// keeping wide desktop harnesses with synthetic touch events at desktop metrics.
 const TOUCH_SIZING_MIN_SIDE: f32 = 860.0;
 /// Stationary hold time after which egui synthesizes a secondary context-click on touch.
-const LONG_PRESS_DURATION_SECS: f32 = 0.5;
+const LONG_PRESS_DURATION_SECS: f64 = 0.5;
 const LONG_PRESS_WAKE_DELAY: Duration = Duration::from_millis(520);
 const TOUCH_CLICK_SLOP: f32 = 12.0;
 const DESKTOP_CLICK_SLOP: f32 = 6.0;
-const DESKTOP_CLICK_DURATION: f32 = 0.6;
+const DESKTOP_CLICK_DURATION: f64 = 0.6;
 
 /// Quantized responsive layout profile driving cached [`AppSizes`] overrides.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,8 +49,7 @@ impl ResponsiveProfile {
             0
         };
         let dialog_max_q8 = if width < 500.0 { quantize_8((width - 24.0).clamp(120.0, 440.0)) } else { 0 };
-        let dock_col_q8 =
-            if width < DESKTOP_MIN_WIDTH || (touch_mode && width < 900.0) { quantize_8((width * 0.62).clamp(180.0, 340.0)) } else { 0 };
+        let dock_col_q8 = if width < DESKTOP_MIN_WIDTH || (touch_mode && width < 900.0) { quantize_8((width * 0.62).clamp(180.0, 340.0)) } else { 0 };
         Self { touch_sizing, page_inset_tier, dialog_max_q8, dock_col_q8 }
     }
 
@@ -141,7 +140,7 @@ pub(crate) struct ResponsiveState {
     coarse_pointer: bool,
     touch_input: bool,
     touch_options_applied: bool,
-    active_touches: HashSet<egui::TouchId>,
+    active_touches: BTreeSet<egui::TouchId>,
     pub(crate) compact_applied: Option<bool>,
     pub(crate) tools_auto_collapsed: bool,
     pub(crate) phone_toolbar_applied: Option<bool>,
@@ -165,7 +164,7 @@ impl ResponsiveState {
             coarse_pointer: coarse,
             touch_input: coarse,
             touch_options_applied: false,
-            active_touches: HashSet::new(),
+            active_touches: BTreeSet::new(),
             compact_applied: None,
             tools_auto_collapsed: false,
             phone_toolbar_applied: None,
